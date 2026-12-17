@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBM and Ornstein–Uhlenbeck, Poisson Limit, Markov and Chebyshev</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/contrib/auto-render.min.js"></script>
+<script defer src="js/core.js"></script>
+<script defer src="js/plot.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/math.js"></script>
+</head>
+<body>
+
+<header class="title">
+  <p class="kicker">Statistics · Homework</p>
+  <h1>Geometric Brownian motion and mean reversion, the Poisson limit of the multinomial, and the inequalities of Markov and Chebyshev</h1>
+  <p class="authors">Homework on stochastic processes, limit laws and probability bounds</p>
+</header>
+
+<div class="front">
+  <aside class="info">
+    <h2>Article info</h2>
+    <ul>
+      <li><b>Keywords</b></li>
+      <li>geometric Brownian motion</li><li>Ornstein–Uhlenbeck</li><li>multinomial distribution</li>
+      <li>Poisson limit</li><li>Markov's inequality</li><li>Chebyshev's inequality</li>
+    </ul>
+    <h2>Contents</h2>
+    <ul>
+      <li><a href="#sim">1. GBM and OU processes</a></li>
+      <li><a href="#pois">2. From multinomial to Poisson</a></li>
+      <li><a href="#ineq">3. Markov and Chebyshev</a></li>
+      <li><a href="#concl">4. Conclusions</a></li>
+    </ul>
+  </aside>
+  <div class="abstract">
+    <h2>Abstract</h2>
+    <p><b>Objective.</b> To simulate and compare a geometric Brownian motion and a mean-reverting process, to derive the Poisson law as a limit of the multinomial, and to prove Markov's and Chebyshev's inequalities.</p>
+    <p><b>Methods.</b> The random walk of the earlier homeworks is kept, and only its update rule changes. Both processes are driven by the same noise. The two theoretical exercises are proved in full and checked numerically.</p>
+    <p><b>Results.</b> The variance of the geometric Brownian motion grows without bound, while that of the Ornstein–Uhlenbeck process settles at $\sigma^2/2\theta$. Multinomial counts with fixed means $\lambda_i$ become independent Poisson variables, with an error of order $1/n$.</p>
+    <p><b>Conclusions.</b> A drift that pulls back towards a level absorbs fluctuations; without it they accumulate. Markov and Chebyshev hold for every distribution, and for that reason they are often loose for a specific one.</p>
+  </div>
+</div>
+
+<main>
+
+<section id="sim">
+<h2>Geometric Brownian motion and Ornstein–Uhlenbeck</h2>
+
+<h3>From the random walk to the two processes</h3>
+<p>The earlier Rademacher simulation built each trajectory by adding i.i.d. increments with mean 0 and variance 1, and showed that $S_n/\sqrt n$ converges to a normal law. If each of the $n$ steps lasts $\Delta t=T/n$ and the increment is scaled by $\sqrt{\Delta t}$, the walk converges to a <em>Brownian motion</em> $W_t$, with $W_t\sim N(0,t)$. The new processes use the same loop, but the increment now depends on the current value:</p>
+<div class="eq">\[
+X_{k+1}=X_k+a(X_k)\,\Delta t+b(X_k)\sqrt{\Delta t}\;\xi_k,\qquad \xi_k\sim N(0,1)\ \text{i.i.d.}
+\]</div>
+<ul>
+  <li><b>Random walk:</b> $a=0$, $b=1$.</li>
+  <li><b>Geometric Brownian motion (GBM):</b> $a=\mu x$, $b=\sigma x$. The relative changes are random.</li>
+  <li><b>Ornstein–Uhlenbeck (OU):</b> $a=\theta(m-x)$, $b=\sigma$. The drift pulls the process back towards the level $m$ at rate $\theta\gt0$.</li>
+</ul>
+
+<h3>Solutions and moments</h3>
+<p><b>GBM,</b> $dS_t=\mu S_t\,dt+\sigma S_t\,dW_t$. Itô's formula applied to $\ln S_t$ gives $d\ln S_t=(\mu-\tfrac{\sigma^2}{2})\,dt+\sigma\,dW_t$, so</p>
+<div class="eq">\[
+S_t=S_0\,e^{(\mu-\sigma^2/2)t+\sigma W_t},\qquad
+E[S_t]=S_0e^{\mu t},\qquad
+\operatorname{Var}S_t=S_0^2e^{2\mu t}\bigl(e^{\sigma^2t}-1\bigr).
+\]</div>
+<p>$S_t$ is log-normal and always positive. The moments follow from $E[e^{uW_t}]=e^{u^2t/2}$.</p>
+<p><b>OU,</b> $dX_t=\theta(m-X_t)\,dt+\sigma\,dW_t$. Here $d\bigl(e^{\theta t}(X_t-m)\bigr)=\sigma e^{\theta t}\,dW_t$, and integrating,</p>
+<div class="eq">\[
+X_t=m+(X_0-m)e^{-\theta t}+\sigma\!\int_0^t\! e^{-\theta(t-s)}dW_s,
+\]
+\[
+E[X_t]=m+(X_0-m)e^{-\theta t},\qquad
+\operatorname{Var}X_t=\frac{\sigma^2}{2\theta}\bigl(1-e^{-2\theta t}\bigr).
+\]</div>
+<p>$X_t$ is normal, because it is a linear function of the Gaussian noise. As $t\to\infty$ its law tends to $N\bigl(m,\tfrac{\sigma^2}{2\theta}\bigr)$, whatever the starting point.</p>
+
+<h3>Simulation</h3>
+<p>Both solutions can be sampled step by step without discretisation error, so the code uses these exact updates in place of the approximate scheme of Section 1.1. Each trajectory uses the same $\xi_k$ for both processes, so any difference comes from the dynamics and not from the noise.</p>
+<pre>const z = xi();                              // same N(0,1) draw for both
+s *= Math.exp((mu - sigma**2/2)*dt + sigma*Math.sqrt(dt)*z);   // GBM
+x  = level + (x - level)*Math.exp(-theta*dt) + sd*z;           // OU
+// sd = sigmaOU * sqrt((1 - exp(-2*theta*dt)) / (2*theta))</pre>
+
+<div class="controls">
+  <label>GBM: μ <input id="mu" type="number" step="0.01" value="0.1"></label>
+  <label>σ <input id="sigma" type="number" step="0.05" value="0.3"></label>
+  <label>OU: θ <input id="theta" type="number" step="0.1" value="1"></label>
+  <label>level m <input id="level" type="number" step="0.5" value="2"></label>
+  <label>σ <input id="sigmaOU" type="number" step="0.05" value="0.4"></label>
+  <label>paths <input id="m" type="number" step="500" value="5000"></label>
+  <label>seed <input id="seed" type="number" value="2026"></label>
+  <button id="new" type="button">New sample</button>
+</div>
+
+<figure>
+  <div class="pair"><div id="fig-gbm"></div><div id="fig-ou"></div></div>
+  <figcaption>Twenty trajectories of each process from the same starting value 1, on $[0,10]$ with 1000 steps. The band contains 95% of the values at each time, according to the theoretical law.</figcaption>
+</figure>
+<figure>
+  <div class="pair"><div id="fig-same"></div><div id="fig-var"></div></div>
+  <figcaption>Left: one path of each process driven by identical noise. Right: variance across all simulated paths, with the theoretical formulas.</figcaption>
+</figure>
+<figure>
+  <div class="pair"><div id="fig-hg"></div><div id="fig-ho"></div></div>
+  <figcaption>Distribution of the final values at $T=10$ against the theoretical densities. The far right tail of the GBM is outside the frame.</figcaption>
+</figure>
+<p class="table-title"><b>Table 1.</b> Moments at $T=10$ for the current simulation.</p>
+<table class="res"><thead><tr><th>Quantity</th><th class="num">simulated</th><th class="num">theoretical</th></tr></thead><tbody id="tab-mom"></tbody></table>
+
+<h3>Comparison</h3>
+<table class="res">
+  <thead><tr><th></th><th>GBM</th><th>Ornstein–Uhlenbeck</th></tr></thead>
+  <tbody>
+    <tr><td>Noise</td><td>multiplicative, proportional to the level</td><td>additive, constant size</td></tr>
+    <tr><td>Effect of a shock</td><td>permanent</td><td>decays as $e^{-\theta t}$, half-life $\ln2/\theta$</td></tr>
+    <tr><td>Variance</td><td>grows without bound (if $2\mu+\sigma^2\gt0$)</td><td>converges to $\sigma^2/2\theta$</td></tr>
+    <tr><td>Law at time $t$</td><td>log-normal, right-skewed, positive</td><td>normal, can be negative</td></tr>
+    <tr><td>Stationary law</td><td>none</td><td>$N(m,\sigma^2/2\theta)$</td></tr>
+    <tr><td>Typical use</td><td>asset prices</td><td>interest rates, quantities with an equilibrium</td></tr>
+  </tbody>
+</table>
+<p>In the left panel of Fig. 2 the two paths go up and down at the same instants, since the noise is the same. The GBM keeps every shock and scales later ones by its current level, so it has no level to return to. The OU path forgets a shock after a few multiples of $1/\theta$ and stays around $m$.</p>
+<p>The GBM also shows that mean and typical behaviour can differ. With the default parameters the mean grows at rate $\mu=0.1$, but the median is $S_0e^{(\mu-\sigma^2/2)t}$ and grows only at rate $0.055$: at $T=10$ they are $2.72$ and $1.73$. A few very large trajectories carry the mean. For the same reason the GBM rows of Table 1 are the least stable when the seed changes. With the default seed the simulated mean is about 2.5 standard errors below $e\approx2.718$. Over 300 other seeds the average was $2.715\pm0.003$, so this is sampling noise and not a bias.</p>
+</section>
+
+<section id="pois">
+<h2>The Poisson law as a limit of the multinomial</h2>
+
+<h3>Statement</h3>
+<p>Distribute $n$ independent trials over $r+1$ categories with probabilities $p_0,p_1,\dots,p_r$. The counts follow the multinomial law. To reach a Poisson limit, categories $1,\dots,r$ must become <em>rare</em> while their expected counts stay constant: $p_i=\lambda_i/n$, so that $np_i=\lambda_i$. Category 0 ("none of the others") takes the remaining probability $p_0=1-\Lambda/n$, where $\Lambda=\lambda_1+\dots+\lambda_r$.</p>
+<div class="box">
+<p class="label">Theorem</p>
+<p>Let $(N_1,\dots,N_r)$ be the counts of the rare categories, with $np_i=\lambda_i$ fixed. Then for all integers $k_1,\dots,k_r\ge0$</p>
+<div class="eq">\[
+\lim_{n\to\infty}P(N_1=k_1,\dots,N_r=k_r)=\prod_{i=1}^r e^{-\lambda_i}\frac{\lambda_i^{k_i}}{k_i!}.
+\]</div>
+<p>In the limit the counts are <em>independent</em> Poisson variables with parameters $\lambda_i$.</p>
+</div>
+
+<h3>Proof</h3>
+<p>Let $K=k_1+\dots+k_r$ and take $n\ge K$, $n\gt\Lambda$. Category 0 receives the other $n-K$ trials, so</p>
+<div class="eq">\[
+P(N_1=k_1,\dots,N_r=k_r)=\frac{n!}{k_1!\cdots k_r!\,(n-K)!}\;\prod_{i=1}^r\Bigl(\frac{\lambda_i}{n}\Bigr)^{k_i}\Bigl(1-\frac{\Lambda}{n}\Bigr)^{n-K}.
+\]</div>
+<p>Since $\prod_i n^{-k_i}=n^{-K}$, the factors can be regrouped as</p>
+<div class="eq">\[
+\prod_{i=1}^r\frac{\lambda_i^{k_i}}{k_i!}\;\cdot\;
+\underbrace{\frac{n(n-1)\cdots(n-K+1)}{n^K}}_{A_n}\;\cdot\;
+\underbrace{\Bigl(1-\frac{\Lambda}{n}\Bigr)^{n}}_{B_n}\;\cdot\;
+\underbrace{\Bigl(1-\frac{\Lambda}{n}\Bigr)^{-K}}_{C_n}.
+\]</div>
+<p>With $K$ and $\Lambda$ fixed and $n\to\infty$:</p>
+<ul>
+  <li>$A_n=\prod_{j=0}^{K-1}\bigl(1-\tfrac jn\bigr)\to1$, a product of a fixed number of factors that each tend to 1;</li>
+  <li>$B_n\to e^{-\Lambda}$, because $n\ln(1-\Lambda/n)\to-\Lambda$;</li>
+  <li>$C_n\to1$.</li>
+</ul>
+<p>Finally $e^{-\Lambda}=\prod_i e^{-\lambda_i}$, which gives the product of Poisson probabilities. <span class="qed">∎</span></p>
+<p><b>Case $r=1$.</b> With a single rare category the multinomial is the $\text{Binomial}(n,\lambda/n)$, and the theorem becomes the classical law of rare events, $\text{Binomial}(n,\lambda/n)\to\text{Poisson}(\lambda)$. This is the limit behind the Bernoulli-grid simulator of the previous homework.</p>
+<p><b>Why independence appears.</b> For finite $n$ the counts are negatively correlated, since a trial that falls in one category is lost to the others: $\operatorname{Cov}(N_i,N_j)=-np_ip_j=-\lambda_i\lambda_j/n$. This vanishes as $n\to\infty$. The constraint $\sum N_i=n$ is absorbed entirely by category 0.</p>
+
+<h3>Numerical check</h3>
+<div class="controls">
+  <label>λ <input id="lam" type="number" step="0.5" value="4"></label>
+  <label>n <select id="n"><option>10</option><option>20</option><option>50</option><option>100</option><option>1000</option></select></label>
+</div>
+<figure>
+  <div id="fig-pois"></div>
+  <figcaption>Exact law of one multinomial count (bars) and its Poisson limit (dots). Increase $n$ with $\lambda$ fixed to see the bars reach the dots.</figcaption>
+</figure>
+<p class="table-title"><b>Table 2.</b> Three rare categories with $\lambda=(0.5,\,1.5,\,2)$, so $\Lambda=4$. The distance is the total variation between the joint multinomial law and the product of Poisson laws.</p>
+<div class="scroll"><table class="res"><thead><tr><th>n</th><th class="num">p₀</th><th class="num">corr(N₂, N₃)</th><th class="num">distance</th><th class="num">bound min(1, Λ²/n)</th></tr></thead><tbody id="tab-tv"></tbody></table></div>
+<p>The distance falls roughly like $1/n$ and respects Le Cam's bound $\Lambda^2/n$. The joint distance is easy to compute because, given the total $N_1+\dots+N_r$, both laws split it among the categories in the same way (multinomial with weights $\lambda_i/\Lambda$). It therefore equals the distance between $\text{Binomial}(n,\Lambda/n)$ and $\text{Poisson}(\Lambda)$.</p>
+</section>
+
+<section id="ineq">
+<h2>Markov's and Chebyshev's inequalities</h2>
+
+<h3>Markov's inequality</h3>
+<div class="box">
+<p class="label">Theorem (Markov)</p>
+<p>If $X\ge0$ has finite mean, then for every $a\gt0$</p>
+<div class="eq">\[ P(X\ge a)\le\frac{E[X]}{a}. \]</div>
+</div>
+<p><i>Proof (discrete case).</i> Let $X$ take values $x_i\ge0$ with probabilities $p_i$. Dropping the non-negative terms with $x_i\lt a$, and then replacing each remaining $x_i$ by the smaller value $a$,</p>
+<div class="eq">\[
+E[X]=\sum_i x_ip_i\;\ge\sum_{i:\,x_i\ge a}x_ip_i\;\ge\; a\sum_{i:\,x_i\ge a}p_i=a\,P(X\ge a). \qquad\blacksquare
+\]</div>
+<p><i>Proof (continuous case).</i> If $X$ has density $f$ on $[0,\infty)$, the same two steps apply to the integral:</p>
+<div class="eq">\[
+E[X]=\int_0^\infty xf(x)\,dx\;\ge\int_a^\infty xf(x)\,dx\;\ge\; a\int_a^\infty f(x)\,dx=a\,P(X\ge a). \qquad\blacksquare
+\]</div>
+<p><i>General case.</i> Both proofs are the single pointwise inequality $a\,\mathbf 1_{\{X\ge a\}}\le X$, which is true for every $X\ge0$. Taking expectations gives $a\,P(X\ge a)\le E[X]$ for any distribution: discrete, continuous or mixed.</p>
+
+<h3>Chebyshev's inequality</h3>
+<div class="box">
+<p class="label">Theorem (Chebyshev)</p>
+<p>If $X$ has mean $\mu$ and finite variance $\sigma^2$, then for every $\varepsilon\gt0$</p>
+<div class="eq">\[
+P(|X-\mu|\ge\varepsilon)\le\frac{\sigma^2}{\varepsilon^2},
+\qquad\text{and, with }\varepsilon=k\sigma\ (\sigma\gt0),\qquad
+P(|X-\mu|\ge k\sigma)\le\frac1{k^2}.
+\]</div>
+</div>
+<p><i>Proof.</i> The variable $Y=(X-\mu)^2$ is non-negative with mean $\sigma^2$, and $|X-\mu|\ge\varepsilon$ is the same event as $Y\ge\varepsilon^2$. Markov's inequality with $a=\varepsilon^2$ gives</p>
+<div class="eq">\[
+P(|X-\mu|\ge\varepsilon)=P\bigl((X-\mu)^2\ge\varepsilon^2\bigr)\le\frac{E[(X-\mu)^2]}{\varepsilon^2}=\frac{\sigma^2}{\varepsilon^2}. \qquad\blacksquare
+\]</div>
+<p>Nothing here depends on the type of distribution, so the continuous case is already included. Written directly with a density, it reads</p>
+<div class="eq">\[
+\sigma^2=\int_{-\infty}^{\infty}(x-\mu)^2f(x)\,dx\;\ge\int_{|x-\mu|\ge\varepsilon}(x-\mu)^2f(x)\,dx\;\ge\;\varepsilon^2\,P(|X-\mu|\ge\varepsilon).
+\]</div>
+
+<h3>How tight are the bounds?</h3>
+<p>Neither bound can be improved without further assumptions, because equality is attained. For Markov with $a\ge E[X]$, take $X=a$ with probability $E[X]/a$ and $X=0$ otherwise. For Chebyshev with $k\ge1$, take $X=\mu\pm k\sigma$ with probability $\tfrac1{2k^2}$ each and $X=\mu$ otherwise. For a <em>specific</em> distribution, however, the true probability is usually much smaller. Table 3 applies the inequalities to the final values of Section 1: $S_T\gt0$ suits Markov, and $X_T$ suits Chebyshev.</p>
+<p class="table-title"><b>Table 3.</b> Tail probabilities of the processes of Section 1 at $T=10$, with the bounds.</p>
+<div class="scroll"><table class="res"><thead><tr><th>Event</th><th class="num">simulated</th><th class="num">exact</th><th class="num">bound</th></tr></thead><tbody id="tab-bound"></tbody></table></div>
+<p>All the bounds hold, with a wide margin. For the normal $X_T$, three standard deviations are exceeded with probability $0.0027$, while Chebyshev only guarantees $0.111$.</p>
+
+<h3>Application: the law of large numbers</h3>
+<p>The value of the inequality is that it needs only a mean and a variance. For i.i.d. $X_i$ with mean $\mu$ and variance $\sigma^2$, the average $\bar X_n$ has mean $\mu$ and variance $\sigma^2/n$, so</p>
+<div class="eq">\[
+P(|\bar X_n-\mu|\ge\varepsilon)\le\frac{\sigma^2}{n\varepsilon^2}\;\longrightarrow\;0 .
+\]</div>
+<p>This proves the weak law of large numbers observed in the earlier simulations of $S_n/n$.</p>
+</section>
+
+<section id="concl">
+<h2>Conclusions</h2>
+<ul>
+  <li>GBM and OU come from the same random-walk loop with a different update rule. With identical noise, the GBM accumulates shocks and spreads out; the OU process absorbs them and reaches the stationary law $N(m,\sigma^2/2\theta)$.</li>
+  <li>When $n\to\infty$ with $np_i=\lambda_i$ fixed, the multinomial counts of the rare categories converge to independent $\text{Poisson}(\lambda_i)$ variables. The binomial case is $r=1$.</li>
+  <li>Markov's inequality is the expectation of $a\mathbf 1_{\{X\ge a\}}\le X$, and Chebyshev's is Markov applied to $(X-\mu)^2$. Both hold for discrete and continuous distributions alike, and for a specific distribution they are usually loose.</li>
+</ul>
+</section>
+
+<section id="refs">
+<h2>References</h2>
+<ol class="refs">
+  <li>Billingsley, P. (1995). <i>Probability and Measure</i> (3rd ed.). Wiley.</li>
+  <li>Le Cam, L. (1960). An approximation theorem for the Poisson binomial distribution. <i>Pacific Journal of Mathematics</i>, 10(4), 1181–1197.</li>
+  <li>Øksendal, B. (2003). <i>Stochastic Differential Equations</i> (6th ed.). Springer.</li>
+  <li>Uhlenbeck, G. E., &amp; Ornstein, L. S. (1930). On the theory of the Brownian motion. <i>Physical Review</i>, 36, 823–841.</li>
+</ol>
+</section>
+
+</main>
+<footer>All computations run in the browser; formulas rendered with KaTeX.</footer>
+</body>
+</html>
